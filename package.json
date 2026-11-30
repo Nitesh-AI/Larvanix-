@@ -1,0 +1,17 @@
+{
+  "name": "standing-water-reports",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standing water report map with admin status updates and API ingestion",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2"
+  }
+}

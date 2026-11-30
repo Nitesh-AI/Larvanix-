@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standing water reports</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{--ink:#14232b;--muted:#566870;--line:#d5dde0;--bg:#eef2f3;--panel:#fff;--accent:#0b6e75;
+  --reported:#a85f00;--inspected:#2f6fb5;--cleared:#2e7a49}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:minmax(320px,400px) 1fr;
+  font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+aside{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+header{padding:20px 20px 12px}
+h1{font-size:1.4rem;margin:0 0 4px}
+header p{margin:0;color:var(--muted);font-size:.95rem}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 14px}
+.tab{font:inherit;font-size:.9rem;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);cursor:pointer}
+.tab[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#list{flex:1;overflow:auto;border-top:1px solid var(--line)}
+.empty{padding:24px 20px;color:var(--muted)}
+.card{border-bottom:1px solid var(--line);border-left:4px solid transparent}
+.card.urgent{border-left-color:var(--reported)}
+.row{display:grid;grid-template-columns:64px 1fr;gap:12px;width:100%;padding:12px 16px;border:0;background:none;
+  font:inherit;color:inherit;text-align:left;cursor:pointer}
+.row:hover{background:var(--bg)}
+.thumb{width:64px;height:64px;object-fit:cover;border-radius:6px;background:var(--line)}
+.meta{display:grid;grid-template-columns:1fr auto;align-content:center;gap:2px 8px}
+.when,.late{grid-column:1/-1;font-size:.9rem;color:var(--muted)}
+.late{color:var(--reported);font-weight:700}
+.chip{justify-self:end;padding:1px 10px;border-radius:999px;font-size:.8rem;color:#fff}
+.chip.reported{background:var(--reported)}.chip.inspected{background:var(--inspected)}.chip.cleared{background:var(--cleared)}
+.detail{padding:0 16px 16px}
+.full{width:100%;max-height:320px;object-fit:cover;border-radius:4px;background:var(--line)}
+.note{margin:10px 0 4px}.small{margin:4px 0 12px;font-size:.9rem;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.actions button{font:inherit;padding:6px 12px;border:1px solid var(--ink);border-radius:6px;background:none;color:var(--ink);cursor:pointer}
+.actions button:hover{background:var(--ink);color:#fff}
+.actions a{color:var(--accent)}
+#map{height:100%;min-height:0}
+dialog{width:min(360px,90vw);padding:24px;border:0;border-radius:10px}
+dialog::backdrop{background:rgba(20,35,43,.55)}
+dialog h2{margin:0 0 12px;font-size:1.2rem}
+dialog label{display:block;margin-bottom:4px}
+dialog input{width:100%;padding:8px;margin-bottom:16px;font:inherit;border:1px solid var(--ink);border-radius:6px}
+dialog button{font:inherit;padding:8px 16px;border:0;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer}
+.err{color:#a3281c;margin:0 0 12px}
+@media (max-width:800px){
+  body{grid-template-columns:1fr;grid-template-rows:42dvh 1fr}
+  #map{order:-1}
+  aside{border-right:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Standing water reports</h1>
+    <p>Sent by WhatsApp. Oldest open reports come first.</p>
+  </header>
+  <div id="tabs"></div>
+  <div id="list"></div>
+</aside>
+<div id="map" role="application" aria-label="Map of reports"></div>
+
+<dialog id="gate">
+  <form id="gateForm">
+    <h2>Enter the admin key</h2>
+    <p id="gateErr" class="err" hidden>That key didn’t work. Check it and try again.</p>
+    <label for="keyInput">Admin key</label>
+    <input id="keyInput" type="password" autocomplete="current-password" required>
+    <button type="submit">Open reports</button>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const KEY = "wb_admin_key", URGENT_DAYS = 5;
+const STATUSES = ["reported", "inspected", "cleared"];
+const LABEL = {all: "All", reported: "Reported", inspected: "Inspected", cleared: "Cleared"};
+const ACTION = {reported: "Reopen", inspected: "Mark inspected", cleared: "Mark cleared"};
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Builds DOM with textContent only, so reporter captions can never inject HTML.
+const h = (tag, props = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.includes("-") ? el.setAttribute(k, v) : (el[k] = v);
+  el.append(...kids);
+  return el;
+};
+
+let reports = [], filter = "all", selected = null;
+
+const map = L.map("map").setView([28.6139, 77.209], 11); // change to your area
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {maxZoom: 19, attribution: "© OpenStreetMap contributors"}).addTo(map);
+const pins = L.layerGroup().addTo(map);
+
+async function api(path, opts = {}) {
+  const hadKey = !!sessionStorage.getItem(KEY);
+  const res = await fetch(path, {...opts, headers: {...opts.headers, "X-Admin-Key": sessionStorage.getItem(KEY) || ""}});
+  if (res.status === 401) {
+    sessionStorage.removeItem(KEY);
+    if (!$("gate").open) { $("gateErr").hidden = !hadKey; $("gate").showModal(); }
+    throw new Error("locked");
+  }
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function load(first) {
+  try { reports = await api("/api/reports"); } catch (e) { console.error(e); return; }
+  render();
+  if (first && reports.length) map.fitBounds(reports.map(r => [r.lat, r.lon]), {padding: [40, 40], maxZoom: 16});
+}
+
+async function setStatus(id, status) {
+  await api(`/api/reports/${id}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({status})});
+  await load();
+}
+
+function select(id, fromMap = false) {
+  selected = !fromMap && selected === id ? null : id;
+  render();
+  if (!selected) return;
+  const r = reports.find(x => x.id === id);
+  map.setView([r.lat, r.lon], Math.max(map.getZoom(), 15), {animate: !calm});
+  $("list").querySelector(`[data-id="${id}"]`)?.scrollIntoView({block: "nearest"});
+}
+
+function card(r) {
+  const days = Math.floor((Date.now() / 1000 - r.created) / 86400);
+  const when = days < 1 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`;
+  const urgent = r.status !== "cleared" && days >= URGENT_DAYS;
+  const open = selected === r.id;
+  const el = h("article", {className: "card" + (urgent ? " urgent" : ""), "data-id": r.id});
+  el.append(h("button", {className: "row", "aria-expanded": String(open), onclick: () => select(r.id)},
+    h("img", {className: "thumb", src: r.photo, alt: "", loading: "lazy"}),
+    h("span", {className: "meta"},
+      h("strong", {textContent: `Report ${r.id}`}),
+      h("span", {className: "chip " + r.status, textContent: LABEL[r.status]}),
+      h("span", {className: "when", textContent: `Reported ${when}`}),
+      urgent ? h("span", {className: "late", textContent: `Open for ${days} days. Inspect soon.`}) : "")));
+  if (open) el.append(h("div", {className: "detail"},
+    h("img", {className: "full", src: r.photo, alt: `Photo of standing water for report ${r.id}`}),
+    r.note ? h("p", {className: "note", textContent: r.note}) : "",
+    h("p", {className: "small", textContent: `Reporter’s number ends in ${r.reporter}`}),
+    h("div", {className: "actions"},
+      ...STATUSES.filter(s => s !== r.status).map(s => h("button", {textContent: ACTION[s], onclick: () => setStatus(r.id, s)})),
+      h("a", {href: `https://www.google.com/maps?q=${r.lat},${r.lon}`, target: "_blank", rel: "noopener", textContent: "Open in Google Maps"}))));
+  return el;
+}
+
+function render() {
+  const rank = {reported: 0, inspected: 1, cleared: 2};
+  const visible = reports.filter(r => filter === "all" || r.status === filter)
+    .sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "cleared" ? b.created - a.created : a.created - b.created));
+
+  $("tabs").replaceChildren(...["all", ...STATUSES].map(s => {
+    const n = s === "all" ? reports.length : reports.filter(r => r.status === s).length;
+    return h("button", {className: "tab", textContent: `${LABEL[s]} ${n}`, "aria-pressed": String(filter === s),
+      onclick: () => { filter = s; render(); }});
+  }));
+
+  $("list").replaceChildren(...(visible.length ? visible.map(card) : [h("p", {className: "empty",
+    textContent: reports.length ? "No reports with this status."
+      : "No reports yet. Send a photo and your location to the WhatsApp bot number and the report will appear here."})]));
+
+  pins.clearLayers();
+  for (const r of visible) {
+    L.circleMarker([r.lat, r.lon], {radius: r.id === selected ? 13 : 9, color: "#fff", weight: 2,
+      fillColor: css("--" + r.status), fillOpacity: 1})
+      .on("click", () => select(r.id, true)).addTo(pins);
+  }
+}
+
+$("gate").addEventListener("cancel", e => e.preventDefault());
+$("gateForm").onsubmit = e => {
+  e.preventDefault();
+  sessionStorage.setItem(KEY, $("keyInput").value);
+  $("keyInput").value = "";
+  $("gate").close();
+  load(true);
+};
+
+load(true);
+setInterval(load, 30000);
+</script>
+</body>
+</html>
