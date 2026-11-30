@@ -1,45 +1,44 @@
-# Standing Water Reports
+# Standing Water Reports — GitHub Pages edition
 
-This package contains the supplied Leaflet map UI plus a small Node/SQLite API
-that implements the endpoints expected by the page.
+This is a GitHub-only, static version of the map. It does not need Render or a server.
 
-## Deploy to Render
+## Publish on GitHub Pages
 
-1. Create a GitHub repository and upload the contents of this folder.
-2. In Render, choose **New + → Blueprint** and connect that repository.
-3. Render reads `render.yaml`, creates the web service and persistent disk,
-   and generates `ADMIN_KEY` and `BOT_API_KEY`.
-4. After deployment, open the service URL. The map will ask for the
-   `ADMIN_KEY` value from the Render service's Environment page.
-5. Keep both keys private. Do not put either key in public code or share it
-   in screenshots.
+1. Create/open a GitHub repository, for example `standing-water-reports`.
+2. Upload **all files and folders in this project** to the repository root:
+   - `index.html`
+   - `data/reports.json`
+   - `README.md`
+3. Commit the files to the `main` branch.
+4. In the repository, open **Settings → Pages**.
+5. Under **Build and deployment**, choose **Deploy from a branch**.
+6. Select branch `main` and folder `/ (root)`, then click **Save**.
+7. Wait for GitHub Pages to publish. The URL will be:
+   `https://YOUR-GITHUB-USERNAME.github.io/REPOSITORY-NAME/`
 
-## API contract
+## Add or update reports
 
-- `GET /api/reports` — requires `X-Admin-Key: <ADMIN_KEY>`
-- `PATCH /api/reports/:id` — requires `X-Admin-Key: <ADMIN_KEY>`,
-  JSON body `{"status":"inspected"}` (or `reported` / `cleared`)
-- `POST /api/reports` — requires `X-Bot-Key: <BOT_API_KEY>`,
-  JSON body with `lat`, `lon`, and `photo` (public HTTP(S) image URL);
-  optional `note`, `reporter` (last four digits only), and `created`
-  (Unix seconds)
-- `GET /health` — health check
+Edit `data/reports.json` in GitHub and commit the change. Each report uses:
 
-## Important integration note
-
-The supplied HTML mentions a WhatsApp bot as the source of reports, but the
-uploaded file does not include the WhatsApp bot integration or its provider
-credentials/webhook. This deployment supplies the report API; the existing
-bot must be configured to call `POST /api/reports` using the `X-Bot-Key`.
-Photo hosting must provide a publicly accessible image URL.
-
-## Local run
-
-Requires Node.js 20+.
-
-```bash
-npm install
-ADMIN_KEY='choose-a-long-random-secret' BOT_API_KEY='another-long-random-secret' npm start
+```json
+{
+  "id": 2,
+  "lat": 28.4595,
+  "lon": 77.0266,
+  "photo": "https://example.com/report-photo.jpg",
+  "note": "Waterlogging near the road.",
+  "created": 1796083200,
+  "status": "reported"
+}
 ```
 
-Open http://localhost:3000
+- `lat` and `lon`: map coordinates
+- `photo`: publicly accessible image URL
+- `created`: Unix timestamp in seconds
+- `status`: `reported`, `inspected`, or `cleared`
+
+Keep `id` values unique. JSON must be valid; commas and quotation marks matter.
+
+## Important limitations of GitHub-only hosting
+
+GitHub Pages serves static files. It cannot securely process admin logins, accept WhatsApp webhook submissions, or write changes back to the repository from the map page. To update reports, edit `data/reports.json` in GitHub and commit. The map refreshes from that file when the published site updates.
