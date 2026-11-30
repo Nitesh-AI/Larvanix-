@@ -1,10 +1,66 @@
-
 {
   "id": 2,
-  "lat": 28.4595,
-  "lon": 77.0266,
-  "photo": "https://example.com/report-photo.jpg",
-  "note": "Waterlogging near the road.",
+  "report_type": "environmental_hazard",
+  "category": "stagnant_water",
+  "subcategory": "suspected_mosquito_breeding",
+  "title": "Stagnant Water and Suspected Mosquito Larvae",
+  "description": "Stagnant rainwater accumulated near the roadside. Possible mosquito breeding observed. The area may become a mosquito-breeding hotspot if the water remains untreated.",
+  "location": {
+    "latitude": 28.4595,
+    "longitude": 77.0266,
+    "landmark": "Roadside",
+    "area": "Gurugram",
+    "state": "Haryana",
+    "country": "India"
+  },
+  "observation": {
+    "stagnant_water": true,
+    "water_colour": "Dark / muddy",
+    "water_source": "Rainwater / unknown",
+    "estimated_water_depth": "5-15 cm",
+    "estimated_affected_area": "10-20 sq. metres",
+    "mosquito_larvae_visible": "Suspected",
+    "mosquito_activity": "To be verified",
+    "drainage_blockage": "Possible",
+    "water_has_odor": "Not verified",
+    "duration": "Unknown"
+  },
+  "risk_assessment": {
+    "risk_category": "Public Health",
+    "severity": "High",
+    "priority": "Urgent",
+    "potential_impacts": [
+      "Mosquito breeding",
+      "Dengue transmission risk",
+      "Malaria transmission risk",
+      "Chikungunya transmission risk",
+      "Local sanitation concerns"
+    ]
+  },
+  "evidence": {
+    "photo": "https://example.com/report-photo.jpg",
+    "video": null,
+    "additional_notes": "Photographic verification required"
+  },
+  "action": {
+    "recommended": [
+      "Inspect water for mosquito larvae",
+      "Remove stagnant water",
+      "Clear blocked drainage",
+      "Treat areas that cannot be drained",
+      "Conduct follow-up inspection"
+    ],
+    "assigned_department": "Municipal Sanitation / Vector Control",
+    "action_taken": false,
+    "resolution_photo": null
+  },
+  "reporter": {
+    "reporter_id": "anonymous",
+    "reporting_channel": "web_dashboard"
+  },
   "created": 1796083200,
-  "status": "reported"
+  "updated": null,
+  "status": "reported",
+  "verification_status": "pending",
+  "resolution_status": "unresolved"
 }
