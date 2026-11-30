@@ -1,11 +1,10 @@
-[
-  {
-    "id": 1,
-    "lat": 28.6139,
-    "lon": 77.209,
-    "photo": "https://placehold.co/640x420?text=Sample+report",
-    "note": "Replace this sample entry with a real standing-water report.",
-    "created": 1796083200,
-    "status": "reported"
-  }
-]
+
+{
+  "id": 2,
+  "lat": 28.4595,
+  "lon": 77.0266,
+  "photo": "https://example.com/report-photo.jpg",
+  "note": "Waterlogging near the road.",
+  "created": 1796083200,
+  "status": "reported"
+}
