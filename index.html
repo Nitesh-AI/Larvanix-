@@ -11,11 +11,17 @@
   <style>
     :root{--ink:#14232b;--muted:#566870;--line:#d5dde0;--bg:#eef2f3;--panel:#fff;--accent:#0b6e75}
     *{box-sizing:border-box}
+    [hidden]{display:none!important}
     body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(300px,390px) 1fr;grid-template-rows:minmax(0,1fr);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
     aside{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
     header{padding:20px 20px 12px}
     h1{font-size:1.4rem;margin:0 0 4px}
     header p{margin:0;color:var(--muted);font-size:.95rem}
+    .bar{padding:0 20px 14px}
+    .view{display:flex;flex-direction:column;flex:1;min-height:0}
+    .btn{font:inherit;font-size:.95rem;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}
+    .btn.alt{background:none;color:var(--ink);border-color:var(--muted)}
+    .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tab:focus-visible,.row:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     #tabs{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 14px}
     .tab{font:inherit;font-size:.9rem;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);cursor:pointer}
     .tab[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -26,33 +32,91 @@
     .row:hover{background:var(--bg)}
     .thumb{display:block;width:64px;height:64px;object-fit:cover;border-radius:6px;background:var(--line)}
     .meta{display:grid;grid-template-columns:1fr auto;align-content:center;gap:2px 8px;min-width:0}
-    .when,.note{grid-column:1/-1;font-size:.9rem;color:var(--muted)}
+    .when{grid-column:1/-1;font-size:.9rem;color:var(--muted)}
     .chip{justify-self:end;padding:1px 10px;border-radius:999px;font-size:.8rem;color:#fff;background:var(--muted)}
     .chip.reported{background:#a85f00}.chip.inspected{background:#2f6fb5}.chip.cleared{background:#2e7a49}
     .detail{padding:0 16px 16px}
     .detail p{margin:8px 0}
     .full{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:4px;background:var(--line)}
     .actions a{color:var(--accent)}
-    #map{height:100%;min-height:0}
     .notice{margin:12px 16px;padding:10px 12px;background:#f4f7f7;border-radius:6px;color:var(--muted);font-size:.85rem}
+    #form{flex:1;overflow:auto;padding:12px 20px 24px;border-top:1px solid var(--line)}
+    fieldset{border:0;padding:0;margin:16px 0 0}
+    legend,label.q{display:block;padding:0;margin:0 0 4px;font-weight:700;font-size:.95rem}
+    .hint{margin:2px 0 8px;color:var(--muted);font-size:.85rem}
+    input[type=text],select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--muted);border-radius:6px;background:#fff;color:var(--ink)}
+    textarea{min-height:96px;resize:vertical}
+    .radios label{display:inline-flex;align-items:center;gap:6px;margin:0 14px 0 0}
+    #where{margin:8px 0 0;font-size:.9rem}
+    .err{min-height:1.4em;margin:14px 0 0;color:#a3262a;font-size:.9rem}
+    .err.ok{color:#2e7a49}
+    .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+    #map{height:100%;min-height:0}
     @media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:42vh minmax(0,1fr);grid-template-rows:42dvh minmax(0,1fr)}#map{order:-1}aside{border-right:0;border-top:1px solid var(--line)}}
   </style>
 </head>
 <body>
 <aside>
   <header><h1>Standing water reports</h1><p>Community reports · Map and status directory</p></header>
-  <div id="tabs"></div>
-  <div class="notice">This GitHub Pages edition is static. To add a report or change its status, edit <strong>data/reports.json</strong> in your GitHub repository and commit the change.</div>
-  <div id="list"><p class="empty">Loading reports…</p></div>
+  <div class="bar"><button class="btn" id="toggle" type="button">Report a problem</button></div>
+  <div class="view" id="view-list">
+    <div id="tabs"></div>
+    <div class="notice">New reports are checked before they appear on the map.</div>
+    <div id="list"><p class="empty">Loading reports…</p></div>
+  </div>
+  <form id="form" hidden novalidate>
+    <p class="hint">Reports are public. Don’t include names, faces or house numbers in your description or photo.</p>
+    <fieldset>
+      <legend>Mark the spot</legend>
+      <p class="hint">Tap the map where the water is, or use your current location.</p>
+      <button class="btn alt" type="button" id="locate">Use my location</button>
+      <p id="where" aria-live="polite">No spot chosen yet.</p>
+    </fieldset>
+    <fieldset>
+      <label class="q" for="landmark">Nearby landmark (optional)</label>
+      <input type="text" id="landmark" autocomplete="off" placeholder="For example, opposite the bus stop">
+    </fieldset>
+    <fieldset>
+      <label class="q" for="desc">What do you see?</label>
+      <textarea id="desc" placeholder="Describe the water, the place and anything that worries you"></textarea>
+    </fieldset>
+    <fieldset>
+      <legend>Are mosquitoes or larvae visible?</legend>
+      <div class="radios">
+        <label><input type="radio" name="larvae" value="Yes"> Yes</label>
+        <label><input type="radio" name="larvae" value="Suspected" checked> Not sure</label>
+        <label><input type="radio" name="larvae" value="No"> No</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <label class="q" for="dur">How long has the water been there?</label>
+      <select id="dur">
+        <option>Don’t know</option>
+        <option>Less than 3 days</option>
+        <option>3 to 7 days</option>
+        <option>More than a week</option>
+      </select>
+    </fieldset>
+    <p id="msg" class="err" role="alert"></p>
+    <div class="btns">
+      <button class="btn" type="submit">Send on GitHub</button>
+      <button class="btn alt" type="button" id="copy">Copy report</button>
+    </div>
+    <p class="hint">GitHub opens with your report filled in. Drag your photo into the description box there, then press Submit new issue. You need a free GitHub account.</p>
+  </form>
 </aside>
 <div id="map" role="application" aria-label="Map of standing water reports"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
+// Set this to your GitHub user and repository, for example "nitesh/standing-water".
+const REPO = "nitesh-ai/standing-water";
+
 const $ = id => document.getElementById(id);
 const STATUSES = ["reported","inspected","cleared"];
 const LABEL = {all:"All",reported:"Reported",inspected:"Inspected",cleared:"Cleared"};
 const COLOR = {reported:"#a85f00",inspected:"#2f6fb5",cleared:"#2e7a49"};
-let reports = [], filter = "all", selected = null;
+const FENCE = "`".repeat(3);
+let reports = [], filter = "all", selected = null, mode = "list", spot = null, spotMarker = null;
 
 const map = L.map("map").setView([28.6139,77.209],11);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(map);
@@ -61,8 +125,6 @@ const pins = L.layerGroup().addTo(map);
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hasPos = r => r.lat != null && r.lon != null && Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lon));
 
-// Accepts the flat format (lat, lon, photo, note) and the nested format
-// (location.latitude, evidence.photo, description, risk_assessment.severity).
 function normalize(r){
   const loc = r.location || {};
   return {
@@ -78,7 +140,6 @@ function normalize(r){
   };
 }
 
-// created can be Unix seconds (1796083200) or an ISO date string ("2026-12-01").
 function fmtDate(c){
   if (c == null || c === "") return "Date not provided";
   const n = Number(c);
@@ -103,7 +164,6 @@ function card(r){
   const el = document.createElement("article");
   el.className = "card";
   el.dataset.id = String(r.id);
-
   const b = document.createElement("button");
   b.className = "row";
   b.setAttribute("aria-expanded", String(open));
@@ -113,28 +173,20 @@ function card(r){
     `<span class="chip ${esc(r.status)}">${esc(LABEL[r.status] || r.status)}</span>` +
     `<span class="when">${esc(fmtDate(r.created))}</span></span>`;
   const t = b.querySelector("img.thumb");
-  if (t) t.addEventListener("error", () => {
-    const s = document.createElement("span"); s.className = "thumb"; t.replaceWith(s);
-  });
+  if (t) t.addEventListener("error", () => { const s = document.createElement("span"); s.className = "thumb"; t.replaceWith(s); });
   b.addEventListener("click", () => select(r.id, false));
   el.appendChild(b);
-
   if (open){
     const d = document.createElement("div");
     d.className = "detail";
-    const maps = hasPos(r)
-      ? `<div class="actions"><a href="https://www.google.com/maps?q=${encodeURIComponent(r.lat)},${encodeURIComponent(r.lon)}" target="_blank" rel="noopener">Open in Google Maps</a></div>`
-      : "";
+    const maps = hasPos(r) ? `<div class="actions"><a href="https://www.google.com/maps?q=${encodeURIComponent(r.lat)},${encodeURIComponent(r.lon)}" target="_blank" rel="noopener">Open in Google Maps</a></div>` : "";
     d.innerHTML =
       (r.photo ? `<img class="full" src="${esc(r.photo)}" alt="Photo for report ${esc(r.id)}">` : "") +
       (r.note ? `<p>${esc(r.note)}</p>` : "") +
       `<p class="when">Status: ${esc(LABEL[r.status] || r.status)}</p>` +
-      (r.severity ? `<p class="when">Severity: ${esc(r.severity)}</p>` : "") +
-      maps;
+      (r.severity ? `<p class="when">Severity: ${esc(r.severity)}</p>` : "") + maps;
     const f = d.querySelector("img.full");
-    if (f) f.addEventListener("error", () => {
-      f.replaceWith(Object.assign(document.createElement("p"), {className:"when", textContent:"Photo unavailable."}));
-    });
+    if (f) f.addEventListener("error", () => f.replaceWith(Object.assign(document.createElement("p"), {className:"when", textContent:"Photo unavailable."})));
     el.appendChild(d);
   }
   return el;
@@ -142,10 +194,7 @@ function card(r){
 
 function render(){
   const rank = {reported:0,inspected:1,cleared:2};
-  const visible = reports
-    .filter(r => filter === "all" || r.status === filter)
-    .sort((a,b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
-
+  const visible = reports.filter(r => filter === "all" || r.status === filter).sort((a,b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
   $("tabs").replaceChildren(...["all",...STATUSES].map(s => {
     const n = s === "all" ? reports.length : reports.filter(r => r.status === s).length;
     const b = document.createElement("button");
@@ -155,27 +204,119 @@ function render(){
     b.onclick = () => { filter = s; render(); };
     return b;
   }));
-
-  $("list").replaceChildren(...(visible.length
-    ? visible.map(card)
-    : [Object.assign(document.createElement("p"), {className:"empty", textContent:"No reports found. Add entries to data/reports.json."})]));
-
+  $("list").replaceChildren(...(visible.length ? visible.map(card) : [Object.assign(document.createElement("p"), {className:"empty", textContent:"No reports found yet."})]));
   pins.clearLayers();
   visible.forEach(r => {
     if (!hasPos(r)) return;
     L.circleMarker([Number(r.lat), Number(r.lon)], {
-      radius: String(r.id) === String(selected) ? 13 : 9,
-      color: "#fff", weight: 2,
+      radius: String(r.id) === String(selected) ? 13 : 9, color: "#fff", weight: 2,
       fillColor: COLOR[r.status] || "#566870", fillOpacity: 1
-    }).on("click", () => select(r.id, true)).addTo(pins);
+    }).on("click", () => { if (mode === "list") select(r.id, true); }).addTo(pins);
   });
 }
+
+/* ---------- Report form ---------- */
+function say(t, ok){ const m = $("msg"); m.textContent = t; m.className = "err" + (ok ? " ok" : ""); }
+
+function setMode(m){
+  mode = m;
+  $("view-list").hidden = m !== "list";
+  $("form").hidden = m !== "report";
+  $("toggle").textContent = m === "report" ? "Back to reports" : "Report a problem";
+  $("toggle").className = m === "report" ? "btn alt" : "btn";
+  map.getContainer().style.cursor = m === "report" ? "crosshair" : "";
+  render();
+}
+$("toggle").onclick = () => setMode(mode === "list" ? "report" : "list");
+
+function setSpot(lat, lon){
+  spot = {lat: +lat.toFixed(6), lon: +lon.toFixed(6)};
+  if (spotMarker) spotMarker.setLatLng([lat, lon]);
+  else spotMarker = L.circleMarker([lat, lon], {radius:11, color:"#0b6e75", weight:3, fillColor:"#fff", fillOpacity:.6, dashArray:"4 3"}).addTo(map);
+  $("where").textContent = `Spot chosen: ${spot.lat}, ${spot.lon}`;
+  say("");
+}
+map.on("click", e => { if (mode === "report") setSpot(e.latlng.lat, e.latlng.lng); });
+
+$("locate").onclick = () => {
+  if (!navigator.geolocation){ say("Location isn’t available in this browser. Tap the map instead."); return; }
+  $("where").textContent = "Finding your location…";
+  navigator.geolocation.getCurrentPosition(
+    p => { setSpot(p.coords.latitude, p.coords.longitude); map.setView([p.coords.latitude, p.coords.longitude], 17); },
+    () => { $("where").textContent = spot ? `Spot chosen: ${spot.lat}, ${spot.lon}` : "No spot chosen yet."; say("Couldn’t get your location. Allow location access, or tap the map instead."); },
+    {enableHighAccuracy:true, timeout:15000}
+  );
+};
+
+function buildReport(){
+  const landmark = $("landmark").value.trim();
+  return {
+    id: "NEW",
+    report_type: "environmental_hazard",
+    category: "stagnant_water",
+    title: "Standing water" + (landmark ? " near " + landmark : ""),
+    description: $("desc").value.trim(),
+    location: {latitude: spot.lat, longitude: spot.lon, landmark: landmark || null},
+    observation: {mosquito_larvae_visible: document.querySelector("input[name=larvae]:checked").value, duration: $("dur").value},
+    evidence: {photo: null},
+    created: Math.floor(Date.now() / 1000),
+    status: "reported",
+    verification_status: "pending",
+    resolution_status: "unresolved"
+  };
+}
+
+function check(){
+  if (!spot){ say("Mark the spot on the map first."); return null; }
+  if ($("desc").value.trim().length < 10){ say("Add a short description, at least 10 characters."); $("desc").focus(); return null; }
+  say("");
+  return buildReport();
+}
+
+function issueText(r){
+  return [
+    `**Where:** [${r.location.latitude}, ${r.location.longitude}](https://www.google.com/maps?q=${r.location.latitude},${r.location.longitude})`,
+    `**Landmark:** ${r.location.landmark || "Not given"}`,
+    `**Mosquitoes or larvae visible:** ${r.observation.mosquito_larvae_visible}`,
+    `**How long:** ${r.observation.duration}`,
+    "",
+    "**What I see**",
+    r.description,
+    "",
+    "**Photo**",
+    "Drag your photo into this box.",
+    "",
+    "<details><summary>Report data</summary>",
+    "",
+    FENCE + "json",
+    JSON.stringify(r, null, 2),
+    FENCE,
+    "",
+    "</details>"
+  ].join("\n");
+}
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const r = check();
+  if (!r) return;
+  if (REPO.startsWith("YOUR-")){ say("This page isn’t connected to GitHub yet. Set REPO at the top of the script in index.html."); return; }
+  const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(r.title)}&body=${encodeURIComponent(issueText(r))}`;
+  window.open(url, "_blank", "noopener");
+  say("GitHub opened in a new tab. Add your photo there, then press Submit new issue.", true);
+});
+
+$("copy").onclick = async () => {
+  const r = check();
+  if (!r) return;
+  try { await navigator.clipboard.writeText(issueText(r)); say("Report copied.", true); }
+  catch (_) { say("Couldn’t copy automatically. Use Send on GitHub instead."); }
+};
 
 fetch("./data/reports.json", {cache:"no-cache"})
   .then(r => { if (!r.ok) throw Error("Could not load data/reports.json"); return r.json(); })
   .then(data => {
-    const raw = Array.isArray(data) ? data : (data.reports || []);
-    reports = raw.map(normalize);
+    reports = (Array.isArray(data) ? data : (data.reports || [])).map(normalize);
     render();
     const pts = reports.filter(hasPos).map(r => [Number(r.lat), Number(r.lon)]);
     if (pts.length) map.fitBounds(pts, {padding:[35,35], maxZoom:16});
